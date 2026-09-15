@@ -11,7 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap');
 
   :root{
     --bg: #F7F4EF;
@@ -2335,6 +2335,7 @@
   const HISTORICAL_SNAPSHOT_KEY='historical_price_snapshot_v1';
   const readFailures=new Set();
   const dataVersions=new Map();
+  const compatibleVersions=new Map();
   let structuredBackend=null;
   let historicalSnapshotsChecked=false;
 
@@ -2461,14 +2462,14 @@
         const rpc=await supabaseClient.rpc('hl_get_data',{p_key:key});
         if(!rpc.error){
           structuredBackend=true;const payload=typeof rpc.data==='string'?JSON.parse(rpc.data):rpc.data;
-          dataVersions.set(key,Number(payload?.version)||0);readFailures.delete(key);return payload?.value ?? fallback;
+          dataVersions.set(key,Number(payload?.version)||0);compatibleVersions.delete(key);readFailures.delete(key);return payload?.value ?? fallback;
         }
         if(!isMissingSecurityFunction(rpc.error))throw rpc.error;
         structuredBackend=false;
       }
-      const { data, error } = await supabaseClient.from('kv_store').select('value').eq('key', key).maybeSingle();
+      const { data, error } = await supabaseClient.from('kv_store').select('value,updated_at').eq('key', key).maybeSingle();
       if(error) throw error;
-      readFailures.delete(key);
+      readFailures.delete(key);compatibleVersions.set(key,data?.updated_at||null);
       return data ? data.value : fallback;
     }catch(e){ readFailures.add(key);console.error('Falha ao carregar', key, e); throw new Error(`Não foi possível carregar ${key}. Verifique sua conexão e tente novamente.`); }
   }
@@ -2479,18 +2480,27 @@
       const write=async()=>{
         if(structuredBackend!==false){
           const {data,error}=await supabaseClient.rpc('hl_set_data',{p_key:key,p_value:value,p_expected_version:dataVersions.has(key)?dataVersions.get(key):null});
-          if(!error){structuredBackend=true;const payload=typeof data==='string'?JSON.parse(data):data;dataVersions.set(key,Number(payload?.version)||0);return;}
+          if(!error){structuredBackend=true;const payload=typeof data==='string'?JSON.parse(data):data;dataVersions.set(key,Number(payload?.version)||0);compatibleVersions.delete(key);return;}
           if(!isMissingSecurityFunction(error)){
             if(String(error.message||'').includes('HL_VERSION_CONFLICT'))throw new Error(`Os dados de ${key} foram alterados em outro aparelho ou aba. Recarregue antes de salvar novamente.`);
             throw error;
           }
           structuredBackend=false;
         }
-        const {error}=await supabaseClient.from('kv_store').upsert({key,value,updated_at:new Date().toISOString()});if(error)throw error;
+        if(!compatibleVersions.has(key))throw new Error(`O modo compatível foi iniciado durante a edição de ${key}. Recarregue os dados antes de salvar.`);
+        const expectedUpdatedAt=compatibleVersions.get(key),nextUpdatedAt=new Date().toISOString();
+        if(expectedUpdatedAt===null){
+          const {error}=await supabaseClient.from('kv_store').insert({key,value,updated_at:nextUpdatedAt});
+          if(error){if(String(error.code||'')==='23505')throw new Error(`Os dados de ${key} foram criados em outro aparelho ou aba. Recarregue antes de salvar novamente.`);throw error;}
+        }else{
+          const {data,error}=await supabaseClient.from('kv_store').update({value,updated_at:nextUpdatedAt}).eq('key',key).eq('updated_at',expectedUpdatedAt).select('updated_at').maybeSingle();
+          if(error)throw error;if(!data)throw new Error(`Os dados de ${key} foram alterados em outro aparelho ou aba. Recarregue antes de salvar novamente.`);
+        }
+        compatibleVersions.set(key,nextUpdatedAt);
       };
       if(navigator.locks?.request)await navigator.locks.request(`hl-kv-${key}`,write);else await write();
       return true;
-    }catch(e){saveBatchFailed=true;console.error('Falha ao salvar',key,e);if(String(e.message||'').includes('outro aparelho ou aba'))throw e;throw new Error(`Não foi possível salvar ${key}. Os dados preenchidos foram mantidos.`);}
+    }catch(e){saveBatchFailed=true;console.error('Falha ao salvar',key,e);if(/outro aparelho ou aba|recarregue os dados/i.test(String(e.message||'')))throw e;throw new Error(`Não foi possível salvar ${key}. Os dados preenchidos foram mantidos.`);}
     finally{activeSaveCount=Math.max(0,activeSaveCount-1);if(activeSaveCount===0)setSaveState(saveBatchFailed?'error':'saved',saveBatchFailed?'Falha ao salvar':'Salvo');}
   }
   async function saveJSONBundle(changes,reason='operação integrada'){
