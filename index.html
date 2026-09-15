@@ -2500,7 +2500,14 @@
       };
       if(navigator.locks?.request)await navigator.locks.request(`hl-kv-${key}`,write);else await write();
       return true;
-    }catch(e){saveBatchFailed=true;console.error('Falha ao salvar',key,e);if(/outro aparelho ou aba|recarregue os dados/i.test(String(e.message||'')))throw e;throw new Error(`Não foi possível salvar ${key}. Os dados preenchidos foram mantidos.`);}
+    }catch(e){
+      saveBatchFailed=true;console.error('Falha ao salvar',key,e);
+      if(/outro aparelho ou aba|recarregue os dados/i.test(String(e.message||'')))throw e;
+      const detail=String(e?.message||'').trim();
+      const code=String(e?.code||'').trim();
+      const technical=[code?`código ${code}`:'',detail].filter(Boolean).join(' — ');
+      throw new Error(`Não foi possível salvar ${key}. Os dados preenchidos foram mantidos.${technical?` Detalhe: ${technical}`:''}`);
+    }
     finally{activeSaveCount=Math.max(0,activeSaveCount-1);if(activeSaveCount===0)setSaveState(saveBatchFailed?'error':'saved',saveBatchFailed?'Falha ao salvar':'Salvo');}
   }
   async function saveJSONBundle(changes,reason='operação integrada'){
@@ -6651,6 +6658,7 @@
   }
 
   document.getElementById('c-add-btn').addEventListener('click', async ()=>{
+    const saveButton=document.getElementById('c-add-btn');
     let code = document.getElementById('c-code').value.trim().toUpperCase();
     const name = document.getElementById('c-name').value.trim();
     const contact = document.getElementById('c-contact').value.trim();
@@ -6718,13 +6726,36 @@
     try{code=nextPartnerCode(CLIENTS);document.getElementById('c-code').value=code;}
     catch(error){msg.innerHTML=`<div class="msg err">${escapeHtml(error.message)}</div>`;return;}
     if(CLIENTS.some(c=>c.code===code)){ msg.innerHTML = '<div class="msg err">Não foi possível reservar o próximo código. Atualize a página e tente novamente.</div>'; return; }
+    // O cadastro do cliente não pode depender da geração do código descartável.
+    // Primeiro persiste os dados; depois configura o acesso em uma operação separada.
+    const newClient={code,name,contact,responsavel,document:document_,notes,status:'Ativo',pinConfigured:false,activationPending:false};
+    CLIENTS.push(newClient);
+    saveButton.disabled=true;saveButton.textContent='Salvando…';
+    try{
+      await setJSON('clients',CLIENTS);
+    }catch(error){
+      CLIENTS=CLIENTS.filter(client=>client!==newClient);
+      msg.innerHTML=`<div class="msg err">${escapeHtml(error.message||'Não foi possível salvar o cliente.')}</div>`;
+      saveButton.disabled=false;saveButton.textContent='Adicionar cliente';
+      return;
+    }
+
     let activationCode='';
-    try{activationCode=await adminCreatePartnerActivation(code);}catch(error){msg.innerHTML=`<div class="msg err">${escapeHtml(error.message||'Não foi possível gerar o código de ativação.')}</div>`;return;}
-    CLIENTS.push({code, name, contact, responsavel, document: document_, notes, status:'Ativo',pinConfigured:false,activationPending:true});
-    await setJSON('clients', CLIENTS);
+    try{
+      activationCode=await adminCreatePartnerActivation(code);
+      newClient.activationPending=true;
+      try{await setJSON('clients',CLIENTS);}catch(flagError){console.error('Cliente salvo, mas não foi possível atualizar o indicador de ativação',flagError);}
+    }catch(error){
+      console.error('Cliente salvo, mas o acesso inicial não foi gerado',error);
+    }
     resetClientForm();
-    showPartnerActivationCode(code,name,activationCode);
-    refreshAdminSelects(); renderAdminLists();
+    refreshAdminSelects();renderAdminLists();
+    if(activationCode){
+      showPartnerActivationCode(code,name,activationCode);
+    }else{
+      msg.innerHTML='<div class="msg ok"><strong>Cliente salvo.</strong><br>O código de acesso não pôde ser gerado agora. Use o botão <strong>Novo código de acesso</strong> na linha do cliente para tentar novamente.</div>';
+    }
+    saveButton.disabled=false;
   });
 
   let entregaLines = [];
