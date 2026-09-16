@@ -1047,6 +1047,17 @@
   #portal-root .video-upload-summary{display:none;align-items:center;gap:9px;margin-top:10px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted);font-size:11px;line-height:1.4;}
   #portal-root .video-upload-summary.visible{display:flex;}
   #portal-root .video-upload-summary strong{display:inline;color:var(--ink);font-size:11px;margin:0;}
+  #portal-root .pending-videos{display:grid;gap:9px;margin:0 0 14px;}
+  #portal-root .pending-video-item{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:11px;align-items:center;padding:9px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);}
+  #portal-root .pending-video-item video{width:112px;height:68px;object-fit:cover;border-radius:8px;background:#09090d;}
+  #portal-root .pending-video-info{min-width:0;display:grid;gap:6px;font-size:11px;color:var(--muted);}
+  #portal-root .pending-video-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:12px;}
+  #portal-root .pending-video-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;}
+  #portal-root .pending-video-actions button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 8px;cursor:pointer;}
+  #portal-root .color-photo-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:8px;}
+  #portal-root .color-photo-option{position:relative;aspect-ratio:1;border:2px solid transparent;border-radius:10px;background:var(--panel) center/cover no-repeat;cursor:pointer;overflow:hidden;}
+  #portal-root .color-photo-option.selected{border-color:var(--teal);box-shadow:0 0 0 2px color-mix(in srgb,var(--teal) 25%,transparent);}
+  #portal-root .color-photo-option span{position:absolute;inset:auto 3px 3px;padding:3px 4px;border-radius:5px;background:rgba(0,0,0,.72);color:#fff;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   #portal-root #p-video-upload-box{border-style:solid;border-color:rgba(105,71,199,.48);background:linear-gradient(135deg,rgba(105,71,199,.1),rgba(14,138,150,.07));padding:16px;}
   #portal-root #p-video-upload-box>strong{font-size:15px;}
   #portal-root #p-video-upload-btn{background:var(--grad);color:#fff;border-color:transparent;}
@@ -1166,6 +1177,9 @@
     #portal-root .product-cost-facts{grid-template-columns:1fr 1fr;}
     #portal-root .product-image-preview,#portal-root .product-publish-preview{grid-template-columns:1fr;}
     #portal-root .pending-gallery{grid-template-columns:repeat(3,minmax(70px,1fr));}
+    #portal-root .pending-video-item{grid-template-columns:82px minmax(0,1fr);}
+    #portal-root .pending-video-item video{width:82px;height:58px;}
+    #portal-root .pending-video-actions{grid-column:1/-1;justify-content:flex-start;}
     #portal-root .admin-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
     #portal-root .product-image-preview-box,#portal-root .product-publish-preview .preview-image{max-width:220px;width:100%;}
     #portal-root .admin-catalog-toolbar{grid-template-columns:1fr;}
@@ -1300,6 +1314,7 @@
   @media(max-width:760px){
     #portal-root .admin-mobile-nav label,#portal-root .admin-mobile-nav select{display:none;}#portal-root .admin-drawer-open{display:flex;}#portal-root .client-product-table-panel{display:none;}#portal-root .client-product-cards{display:grid;}#portal-root .toast-region{bottom:calc(78px + env(safe-area-inset-bottom));}
   }
+
 </style>
 </head>
 <body>
@@ -1788,9 +1803,10 @@
                     <div class="field"><label for="p-img">URL da imagem principal</label><input id="p-img" type="url" placeholder="https://..." inputmode="url"></div>
                   </div>
                 </div>
-                <div class="image-upload-box" id="p-video-upload-box"><strong>▶ Vídeo do produto</strong><small>Escolha um vídeo do celular ou computador. Formatos MP4, MOV ou WEBM, com até 60 segundos. O portal tentará reduzir a resolução e o tamanho antes do envio.</small><div class="image-upload-actions"><input id="p-video-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm"><button type="button" class="btn secondary" id="p-video-upload-btn">Selecionar e enviar vídeo</button><span class="upload-status" id="p-video-upload-status"></span></div><progress class="video-upload-progress" id="p-video-upload-progress" max="100" value="0"></progress><div class="video-upload-summary" id="p-video-upload-summary"></div></div>
-                <div class="field"><label for="p-video">Link do vídeo ou GIF — opcional</label><input id="p-video" type="url" placeholder="O link será preenchido após o envio, ou você pode colar um endereço https://" inputmode="url"></div>
-                <label style="display:flex;align-items:flex-start;gap:9px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);font-size:13px;color:var(--ink);cursor:pointer;text-transform:none;letter-spacing:0;font-family:'Inter';margin-bottom:14px;"><input type="checkbox" id="p-video-sound" style="width:18px;height:18px;margin-top:1px;"><span><strong style="display:block;font-family:'Space Grotesk';">Reproduzir este vídeo com som</strong><small style="display:block;margin-top:3px;color:var(--muted);line-height:1.4;">Desmarcado, o vídeo será exibido silenciosamente e poderá iniciar automaticamente. Marcado, mostrará controles e aguardará o visitante tocar para reproduzir com áudio.</small></span></label>
+                <div class="image-upload-box" id="p-video-upload-box"><strong>▶ Vídeos do produto</strong><small>Selecione um ou vários vídeos. Formatos MP4, MOV ou WEBM, com até 60 segundos cada. Eles serão reduzidos e adicionados à lista sem substituir os anteriores.</small><div class="image-upload-actions"><input id="p-video-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm" multiple><button type="button" class="btn secondary" id="p-video-upload-btn">Adicionar vídeos</button><span class="upload-status" id="p-video-upload-status"></span></div><progress class="video-upload-progress" id="p-video-upload-progress" max="100" value="0"></progress><div class="video-upload-summary" id="p-video-upload-summary"></div></div>
+                <div class="row" style="align-items:flex-end;"><div class="field" style="flex:2;"><label for="p-video">Adicionar por link — opcional</label><input id="p-video" type="url" placeholder="Cole um endereço https:// de vídeo ou GIF" inputmode="url"></div><div class="field" style="flex:0 0 auto;"><button type="button" class="btn secondary" id="p-video-add-link-btn">Adicionar link</button></div></div>
+                <label style="display:flex;align-items:flex-start;gap:9px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);font-size:13px;color:var(--ink);cursor:pointer;text-transform:none;letter-spacing:0;font-family:'Inter';margin-bottom:14px;"><input type="checkbox" id="p-video-sound" style="width:18px;height:18px;margin-top:1px;"><span><strong style="display:block;font-family:'Space Grotesk';">Adicionar o próximo vídeo com som</strong><small style="display:block;margin-top:3px;color:var(--muted);line-height:1.4;">A configuração vale para os próximos arquivos ou links adicionados. Depois você poderá alterar o som individualmente na lista.</small></span></label>
+                <div class="pending-videos" id="p-pending-videos"></div>
                 <div class="image-upload-box" data-image-drop-target="p-gallery-files"><strong>Galeria do produto</strong><small>Selecione ou arraste várias fotos. Depois, ordene-as e escolha qualquer uma como capa.</small><div class="image-upload-actions"><input id="p-gallery-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><button type="button" class="btn secondary" id="p-gallery-upload-btn">Adicionar fotos à galeria</button><span class="upload-status" id="p-gallery-upload-status"></span></div><div class="pending-gallery" id="p-pending-gallery"></div></div>
                 <div class="row" style="align-items:center;"><label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;text-transform:none;letter-spacing:0;font-family:'Inter';"><input type="checkbox" id="p-ondemand" style="width:18px;height:18px;">Produto feito somente sob encomenda, sem controle de estoque</label></div>
                 <div class="row" style="align-items:center;"><label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;text-transform:none;letter-spacing:0;font-family:'Inter';"><input type="checkbox" id="p-customizable" style="width:18px;height:18px;">Este produto também pode ser personalizado</label></div>
@@ -1802,7 +1818,7 @@
                 <div id="p-first-color-wrap">
                   <div class="product-step-title" style="margin-top:18px;"><h4 id="p-color-form-title">Adicionar cor ou variação</h4><p id="p-color-form-help">Você pode adicionar todas as variações antes de salvar o produto.</p></div>
                   <div class="row"><div class="field"><label for="p-first-color-name">Nome da cor</label><input id="p-first-color-name" placeholder="Azul"></div><div class="field"><label for="p-first-color-stock">Estoque inicial</label><input id="p-first-color-stock" type="number" min="0" placeholder="10"></div><div class="field"><label for="p-first-color-price">Preço próprio — opcional</label><input id="p-first-color-price" type="number" min="0.01" step="0.01" placeholder="Segue o anúncio"></div><div class="field"><label for="p-first-color-promo">Preço promocional — opcional</label><input id="p-first-color-promo" type="number" min="0.01" step="0.01" placeholder="Sem promoção"></div></div>
-                  <div class="field"><label for="p-first-color-img">Foto desta cor</label><input id="p-first-color-img" type="url" placeholder="Link preenchido após o envio"><div class="image-upload-actions" style="margin-top:7px;"><input id="p-first-color-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button type="button" class="btn secondary" id="p-first-color-upload-btn">Enviar foto da cor</button><span class="upload-status" id="p-first-color-upload-status"></span></div></div>
+                  <div class="field"><label for="p-first-color-img">Foto desta cor</label><input id="p-first-color-img" type="url" placeholder="Selecione uma foto já enviada ou informe um link"><div id="p-color-photo-picker" class="color-photo-picker"></div><div class="image-upload-actions" style="margin-top:7px;"><input id="p-first-color-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button type="button" class="btn secondary" id="p-first-color-upload-btn">Enviar outra foto</button><span class="upload-status" id="p-first-color-upload-status"></span></div></div>
                   <button type="button" class="btn secondary" id="p-form-add-color-btn">+ Adicionar esta variação</button>
                 </div>
               </div>
@@ -2291,7 +2307,10 @@
   };
   function nextSeqId(list, prefix){
     let maxNum = 0;
-    const re = new RegExp('^' + prefix + '-(\\d+)$');
+    const re = new RegExp('^' + prefix + '-(\\d+)
+</body>
+</html>
+);
     list.forEach(item=>{
       const m = re.exec(item.id);
       if(m){ const n = parseInt(m[1], 10); if(n > maxNum) maxNum = n; }
@@ -2313,6 +2332,7 @@
   let KNOWN_CATEGORIES = [];
   let pendingCategories = [];
   let pendingGallery = [];
+  let pendingVideos = [];
   let pendingColors = [];
   let MEDIA_FILES = [];
   let mediaLoaded = false;
@@ -3150,12 +3170,12 @@
     const modal=document.getElementById('product-modal'),wasOpen=modal.classList.contains('open');
     if(!wasOpen)productModalTrigger=document.activeElement;
 
-    // monta a lista de mídias: vídeo/gif primeiro (mostra o movimento), depois foto de capa, fotos de cada cor, e por fim a galeria
+    // monta a lista de mídias: vídeos/GIFs primeiro, depois fotos
     carouselItems = [];
-    if(p.video){
-      const isGif = /\.gif($|\?)/i.test(p.video);
-      carouselItems.push({ type: isGif ? 'gif' : 'video', url: p.video, muted: p.videoMuted !== false });
-    }
+    productVideos(p).forEach(video=>{
+      const isGif=/\.gif($|\?)/i.test(video.url);
+      carouselItems.push({type:isGif?'gif':'video',url:video.url,muted:video.muted!==false});
+    });
     const seenUrls = new Set();
     const defaultColorName = (p.colors && p.colors.length) ? p.colors[0].name : null;
     const pushPhoto = (url, colorName) => {
@@ -4699,6 +4719,18 @@
   let productFormDirty=false;
   let productDraftTimer=null;
 
+  function productVideos(product){
+    const result=[];
+    const add=(entry,legacyMuted=true)=>{
+      const url=typeof entry==='string'?entry:String(entry?.url||'').trim();
+      if(!url||result.some(item=>item.url===url))return;
+      result.push({url,muted:typeof entry==='object'?entry.muted!==false:legacyMuted!==false});
+    };
+    (Array.isArray(product?.videos)?product.videos:[]).forEach(entry=>add(entry));
+    if(product?.video)add(product.video,product.videoMuted!==false);
+    return result;
+  }
+
   function updateDescriptionCounter(){
     const field=document.getElementById('p-desc'),counter=document.getElementById('p-desc-counter');
     if(field&&counter)counter.textContent=`${field.value.length}/1200`;
@@ -4706,7 +4738,7 @@
   function captureProductDraft(){
     const ids=['p-code','p-prefix','p-name','p-public-price','p-price','p-promo-price','p-img','p-video','p-desc','p-first-color-name','p-first-color-stock','p-first-color-price','p-first-color-promo','p-first-color-img','p-customizable-minqty','p-cost-calculation'];
     const values={};ids.forEach(id=>{values[id]=document.getElementById(id)?.value||'';});
-    return {values,categories:[...pendingCategories],gallery:[...pendingGallery],colors:pendingColors.map(color=>({...color})),onDemand:document.getElementById('p-ondemand').checked,customizable:document.getElementById('p-customizable').checked,noConsignment:document.getElementById('p-no-consignment').checked,videoSound:document.getElementById('p-video-sound').checked,active:document.getElementById('p-active').checked,editingProductCode,step:currentProductStep,savedAt:Date.now()};
+    return {values,categories:[...pendingCategories],gallery:[...pendingGallery],videos:pendingVideos.map(video=>({...video})),colors:pendingColors.map(color=>({...color})),onDemand:document.getElementById('p-ondemand').checked,customizable:document.getElementById('p-customizable').checked,noConsignment:document.getElementById('p-no-consignment').checked,videoSound:document.getElementById('p-video-sound').checked,active:document.getElementById('p-active').checked,editingProductCode,step:currentProductStep,savedAt:Date.now()};
   }
   function updateDraftNotice(){
     const notice=document.getElementById('p-draft-notice');if(!notice)return;
@@ -4728,7 +4760,7 @@
     let draft=null;try{draft=JSON.parse(localStorage.getItem(PRODUCT_DRAFT_KEY)||'null');}catch(e){}
     if(!draft)return;
     Object.entries(draft.values||{}).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value;});
-    pendingCategories=Array.isArray(draft.categories)?draft.categories:[];pendingGallery=Array.isArray(draft.gallery)?draft.gallery:[];pendingColors=Array.isArray(draft.colors)?draft.colors:[];
+    pendingCategories=Array.isArray(draft.categories)?draft.categories:[];pendingGallery=Array.isArray(draft.gallery)?draft.gallery:[];pendingVideos=Array.isArray(draft.videos)?draft.videos.map(video=>({url:String(video?.url||''),muted:video?.muted!==false})).filter(video=>video.url):[];pendingColors=Array.isArray(draft.colors)?draft.colors:[];
     document.getElementById('p-ondemand').checked=!!draft.onDemand;document.getElementById('p-customizable').checked=!!draft.customizable;document.getElementById('p-no-consignment').checked=!!draft.noConsignment;document.getElementById('p-video-sound').checked=!!draft.videoSound;document.getElementById('p-active').checked=draft.active!==false;
     updateConsignmentFieldState();
     document.getElementById('p-customizable-minqty-wrap').style.display=draft.customizable?'flex':'none';
@@ -4741,7 +4773,7 @@
     document.getElementById('p-add-btn').textContent=editingProductCode?'Salvar alterações':'Adicionar produto';
     document.getElementById('p-cancel-edit-btn').style.display=editingProductCode?'inline-block':'none';
     document.getElementById('p-form-title').textContent=editingProductCode?`Continuando edição: ${editingProductCode}`:'Novo produto — rascunho restaurado';
-    renderCategoryPicker();renderPendingGallery();renderProductFormColors();updateProductPricePreview();updateProductImagePreview();updateDescriptionCounter();showProductStep(draft.step||0);productFormDirty=true;
+    renderCategoryPicker();renderPendingGallery();renderPendingVideos();renderProductFormColors();updateProductPricePreview();updateProductImagePreview();updateDescriptionCounter();showProductStep(draft.step||0);productFormDirty=true;
   }
 
   function adminProductStock(p){
@@ -5186,6 +5218,37 @@
       item.addEventListener('dragover',event=>{event.preventDefault();event.dataTransfer.dropEffect='move';});
       item.addEventListener('drop',event=>{event.preventDefault();const from=Number(event.dataTransfer.getData('text/plain')),to=Number(item.dataset.pendingGalleryItem);if(!Number.isInteger(from)||from===to)return;const [moved]=pendingGallery.splice(from,1);pendingGallery.splice(to,0,moved);renderPendingGallery();markProductDirty();});
     });
+    renderColorPhotoPicker();
+    renderProductFormColors();
+  }
+
+  function renderPendingVideos(){
+    const wrap=document.getElementById('p-pending-videos');if(!wrap)return;
+    wrap.innerHTML=pendingVideos.length?pendingVideos.map((video,index)=>`
+      <div class="pending-video-item" data-pending-video="${index}">
+        ${/\.gif($|\?)/i.test(video.url)?`<img src="${escapeHtml(video.url)}" alt="Prévia do GIF ${index+1}" style="width:112px;height:68px;object-fit:cover;border-radius:8px;">`:`<video src="${escapeHtml(video.url)}" muted playsinline preload="metadata"></video>`}
+        <div class="pending-video-info"><strong title="${escapeHtml(video.url)}">Vídeo ${index+1}</strong><label style="display:flex;align-items:center;gap:7px;text-transform:none;letter-spacing:0;font-family:'Inter';"><input type="checkbox" data-pending-video-sound="${index}" ${video.muted===false?'checked':''}> Reproduzir com som</label></div>
+        <div class="pending-video-actions"><button type="button" data-move-pending-video="${index}|-1" ${index===0?'disabled':''}>←</button><button type="button" data-move-pending-video="${index}|1" ${index===pendingVideos.length-1?'disabled':''}>→</button><button type="button" data-remove-pending-video="${index}">Remover</button></div>
+      </div>`).join(''):'<div class="empty" style="padding:14px;">Nenhum vídeo adicionado.</div>';
+    wrap.querySelectorAll('[data-pending-video-sound]').forEach(input=>input.addEventListener('change',()=>{const item=pendingVideos[Number(input.dataset.pendingVideoSound)];if(item)item.muted=!input.checked;markProductDirty();}));
+    wrap.querySelectorAll('[data-remove-pending-video]').forEach(button=>button.addEventListener('click',()=>{pendingVideos.splice(Number(button.dataset.removePendingVideo),1);renderPendingVideos();markProductDirty();}));
+    wrap.querySelectorAll('[data-move-pending-video]').forEach(button=>button.addEventListener('click',()=>{const [index,delta]=button.dataset.movePendingVideo.split('|').map(Number),target=index+delta;if(target<0||target>=pendingVideos.length)return;[pendingVideos[index],pendingVideos[target]]=[pendingVideos[target],pendingVideos[index]];renderPendingVideos();markProductDirty();}));
+  }
+
+  function availableProductPhotos(){
+    const photos=[],add=(url,label)=>{url=String(url||'').trim();if(url&&!photos.some(photo=>photo.url===url))photos.push({url,label});};
+    add(document.getElementById('p-img')?.value,'Imagem principal');
+    pendingGallery.forEach((url,index)=>add(url,`Galeria ${index+1}`));
+    const product=editingProductCode?PRODUCTS.find(item=>item.code===editingProductCode):null;
+    (product?.colors||pendingColors).forEach(color=>add(color.image,`Cor ${color.name||''}`));
+    return photos;
+  }
+
+  function renderColorPhotoPicker(){
+    const wrap=document.getElementById('p-color-photo-picker');if(!wrap)return;
+    const photos=availableProductPhotos(),selected=document.getElementById('p-first-color-img')?.value||'';
+    wrap.innerHTML=photos.length?photos.map((photo,index)=>`<button type="button" class="color-photo-option ${photo.url===selected?'selected':''}" data-pick-color-photo="${index}" style="background-image:url('${photo.url.replace(/'/g,'%27')}')" title="${escapeHtml(photo.label)}"><span>${escapeHtml(photo.label)}</span></button>`).join(''):'<small style="color:var(--muted);">Adicione a imagem principal ou fotos à galeria para selecioná-las aqui.</small>';
+    wrap.querySelectorAll('[data-pick-color-photo]').forEach(button=>button.addEventListener('click',()=>{const photo=photos[Number(button.dataset.pickColorPhoto)];if(!photo)return;document.getElementById('p-first-color-img').value=photo.url;renderColorPhotoPicker();markProductDirty();}));
   }
 
   function bindSingleImageUpload(inputId,buttonId,statusId,targetId,folder){
@@ -5200,6 +5263,7 @@
         markProductDirty();
         status.textContent='Foto enviada com sucesso.';
         if(targetId==='p-img'){updateProductImagePreview();updateProductFinalPreview();}
+        renderColorPhotoPicker();renderProductFormColors();
       }catch(error){status.textContent=error.message||'Falha no envio.';}
       finally{button.disabled=false;input.value='';}
     });
@@ -5213,7 +5277,8 @@
     productVideoButton.disabled=true;productVideoStatus.textContent='Analisando vídeo…';productVideoProgress.value=0;productVideoProgress.classList.add('active');productVideoSummary.classList.remove('visible');productVideoSummary.innerHTML='';
     try{
       const result=await uploadProductVideo(file,percent=>{productVideoProgress.value=percent;productVideoStatus.textContent=percent<100?`Otimizando vídeo… ${percent}%`:'Enviando vídeo…';});
-      document.getElementById('p-video').value=result.url;markProductDirty();
+      if(!pendingVideos.some(video=>video.url===result.url))pendingVideos.push({url:result.url,muted:!document.getElementById('p-video-sound').checked});
+      renderPendingVideos();markProductDirty();
       const saved=Math.max(0,result.originalSize-result.finalSize),durationText=`${Math.round(result.duration)} s`;
       productVideoStatus.textContent='Vídeo enviado com sucesso.';
       productVideoSummary.innerHTML=result.optimized
@@ -5224,11 +5289,18 @@
     finally{productVideoButton.disabled=false;productVideoProgress.classList.remove('active');productVideoInput.value='';}
   }
   productVideoButton.addEventListener('click',()=>productVideoInput.click());
-  productVideoInput.addEventListener('change',()=>handleProductVideoFile(productVideoInput.files?.[0]));
+  productVideoInput.addEventListener('change',async()=>{const files=[...(productVideoInput.files||[])];for(let index=0;index<files.length;index++){productVideoStatus.textContent=`Preparando vídeo ${index+1} de ${files.length}…`;await handleProductVideoFile(files[index]);}});
   const productVideoBox=document.getElementById('p-video-upload-box');
   ['dragenter','dragover'].forEach(type=>productVideoBox.addEventListener(type,event=>{event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='copy';productVideoBox.classList.add('drag-over');}));
   ['dragleave','drop'].forEach(type=>productVideoBox.addEventListener(type,event=>{event.preventDefault();productVideoBox.classList.remove('drag-over');}));
-  productVideoBox.addEventListener('drop',event=>{const file=[...(event.dataTransfer?.files||[])].find(item=>item.type.startsWith('video/')||/\.(mp4|mov|webm)$/i.test(item.name));if(file)handleProductVideoFile(file);else productVideoStatus.textContent='Arraste um vídeo MP4, MOV ou WEBM.';});
+  productVideoBox.addEventListener('drop',async event=>{const files=[...(event.dataTransfer?.files||[])].filter(item=>item.type.startsWith('video/')||/\.(mp4|mov|webm)$/i.test(item.name));if(files.length){for(const file of files)await handleProductVideoFile(file);}else productVideoStatus.textContent='Arraste vídeos MP4, MOV ou WEBM.';});
+  document.getElementById('p-video-add-link-btn').addEventListener('click',()=>{
+    const input=document.getElementById('p-video'),url=input.value.trim();
+    if(!url)return;
+    if(!/^https:\/\//i.test(url)){productVideoStatus.textContent='O link do vídeo precisa começar com https://.';return;}
+    if(!pendingVideos.some(video=>video.url===url))pendingVideos.push({url,muted:!document.getElementById('p-video-sound').checked});
+    input.value='';productVideoStatus.textContent='Link adicionado à lista.';renderPendingVideos();markProductDirty();
+  });
   root.querySelectorAll('[data-image-drop-target]').forEach(box=>{
     ['dragenter','dragover'].forEach(type=>box.addEventListener(type,event=>{event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='copy';box.classList.add('drag-over');}));
     ['dragleave','drop'].forEach(type=>box.addEventListener(type,event=>{event.preventDefault();box.classList.remove('drag-over');}));
@@ -5277,13 +5349,13 @@
     PRODUCTS.forEach(product=>{
       const label=`${product.code} · ${product.name}`;
       add(product.image,`${label} (principal)`,product.code);
-      add(product.video,`${label} (vídeo)`,product.code);
+      productVideos(product).forEach((video,index)=>add(video.url,`${label} (vídeo ${index+1})`,product.code));
       (product.gallery||[]).forEach((url,index)=>add(url,`${label} (galeria ${index+1})`,product.code));
       (product.colors||[]).forEach(color=>add(color.image,`${label} (${color.name})`,product.code));
     });
     const draftCode=(document.getElementById('p-code')?.value||'').trim().toUpperCase()||null;
     add(document.getElementById('p-img')?.value,'Cadastro em edição (principal)',draftCode);
-    add(document.getElementById('p-video')?.value,'Cadastro em edição (vídeo)',draftCode);
+    pendingVideos.forEach((video,index)=>add(video.url,`Cadastro em edição (vídeo ${index+1})`,draftCode));
     add(document.getElementById('p-first-color-img')?.value,'Cadastro em edição (variação)',draftCode);
     pendingColors.forEach((color,index)=>add(color.image,`Cadastro em edição (${color.name||'variação '+(index+1)})`,draftCode));
     pendingGallery.forEach((url,index)=>add(url,`Cadastro em edição (galeria ${index+1})`,draftCode));
@@ -5492,7 +5564,7 @@
     document.getElementById('p-public-price').value=suggested.toFixed(2);
     updateProductPricePreview();updateProductFinalPreview();
   });
-  document.getElementById('p-img').addEventListener('input',updateProductImagePreview);
+  document.getElementById('p-img').addEventListener('input',()=>{updateProductImagePreview();renderColorPhotoPicker();renderProductFormColors();});
   document.getElementById('p-active').addEventListener('change',updateProductFinalPreview);
 
   async function setProductImageAsCover(code,url){
@@ -5514,16 +5586,23 @@
     const product=editingProductCode?PRODUCTS.find(item=>item.code===editingProductCode):null;
     const colors=product?(product.colors||[]):pendingColors;
     wrap.style.display=colors.length?'block':'none';
+    const reusablePhotos=availableProductPhotos();
     list.innerHTML=colors.length?colors.map((color,index)=>`
       <div class="list-row" data-product-form-color-row="${index}" style="align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
         <div class="field" style="min-width:130px;"><label>Nome da cor</label><input type="text" data-form-color-name value="${escapeHtml(color.name)}"></div>
         <div class="field" style="max-width:130px;"><label>Estoque</label><input type="number" min="0" data-form-color-stock value="${Math.max(0,Number(color.stock)||0)}"></div>
         <div class="field" style="max-width:150px;"><label>Preço próprio</label><input type="number" min="0.01" step="0.01" data-form-color-price value="${color.publicPrice!=null?Number(color.publicPrice):''}" placeholder="Preço geral"></div>
         <div class="field" style="max-width:150px;"><label>Promoção</label><input type="number" min="0.01" step="0.01" data-form-color-promo value="${color.promoPrice!=null?Number(color.promoPrice):''}" placeholder="Sem promoção"></div>
-        <div class="field" style="min-width:210px;flex:2;"><label>Foto da cor</label><input type="url" data-form-color-image value="${escapeHtml(color.image||'')}" placeholder="https://..."></div>
+        <div class="field" style="min-width:210px;flex:2;"><label>Foto da cor</label><select data-form-color-photo-select><option value="">Escolher foto já enviada…</option>${reusablePhotos.map(photo=>`<option value="${escapeHtml(photo.url)}" ${photo.url===color.image?'selected':''}>${escapeHtml(photo.label)}</option>`).join('')}</select><input type="url" data-form-color-image value="${escapeHtml(color.image||'')}" placeholder="https://..." style="margin-top:6px;"></div>
         <span class="actions" style="padding-bottom:2px;"><button type="button" data-form-save-color="${index}">Salvar</button><button type="button" data-form-delete-color="${index}">Remover</button></span>
       </div>`).join(''):`<div class="empty">Nenhuma cor cadastrada. Use “Adicionar nova cor” logo abaixo.</div>`;
   }
+
+  document.getElementById('p-edit-colors-list').addEventListener('change',event=>{
+    const select=event.target.closest('[data-form-color-photo-select]');if(!select||!select.value)return;
+    const row=select.closest('[data-product-form-color-row]'),input=row?.querySelector('[data-form-color-image]');
+    if(input){input.value=select.value;markProductDirty();}
+  });
 
   document.getElementById('p-edit-colors-list').addEventListener('click',async event=>{
     const saveButton=event.target.closest('[data-form-save-color]');
@@ -5784,6 +5863,7 @@
       editingProductCode = p.code;
       pendingCategories = [...getCategories(p)];
       pendingGallery = [...(p.gallery||[])];
+      pendingVideos = productVideos(p);
       pendingColors = [];
       document.getElementById('p-code').value = p.code;
       document.getElementById('p-code').disabled = false;
@@ -5795,8 +5875,8 @@
       document.getElementById('p-promo-price').value = p.promoPrice != null ? p.promoPrice : '';
       document.getElementById('p-price').value = p.price != null ? p.price : '';
       document.getElementById('p-img').value = p.image || '';
-      document.getElementById('p-video').value = p.video || '';
-      document.getElementById('p-video-sound').checked = p.videoMuted === false;
+      document.getElementById('p-video').value = '';
+      document.getElementById('p-video-sound').checked = false;
       document.getElementById('p-desc').value = p.description || '';
       document.getElementById('p-ondemand').checked = !!p.onDemand;
       document.getElementById('p-customizable').checked = !!p.customizable;
@@ -5817,6 +5897,7 @@
       document.getElementById('p-msg').innerHTML = '';
       renderCategoryPicker();
       renderPendingGallery();
+      renderPendingVideos();
       const costLink=productCostLink(p.code);
       renderCostCalculationOptions(costLink?.calculationId||'');
       updateProductPricePreview();updateProductImagePreview();updateDescriptionCounter();showProductStep(0);productFormDirty=false;
@@ -6279,6 +6360,7 @@
     editingProductCode = null;
     pendingCategories = [];
     pendingGallery = [];
+    pendingVideos = [];
     pendingColors = [];
     ['p-code','p-name','p-public-price','p-price','p-promo-price','p-img','p-video','p-desc','p-first-color-name','p-first-color-stock','p-first-color-price','p-first-color-promo','p-first-color-img'].forEach(id=>document.getElementById(id).value='');
     document.getElementById('p-prefix').value = '';
@@ -6308,6 +6390,8 @@
     document.getElementById('p-video-upload-progress').classList.remove('active');document.getElementById('p-video-upload-progress').value=0;
     document.getElementById('p-video-upload-summary').classList.remove('visible');document.getElementById('p-video-upload-summary').innerHTML='';
     renderPendingGallery();
+    renderPendingVideos();
+    renderColorPhotoPicker();
     document.getElementById('p-cost-calculation').value = '';
     renderSelectedCostCalculation();
     renderCategoryPicker();
@@ -6373,8 +6457,11 @@
     const promoPriceRaw = document.getElementById('p-promo-price').value;
     const promoPrice = promoPriceRaw.trim() === '' ? null : parseFloat(promoPriceRaw);
     const image = document.getElementById('p-img').value.trim();
-    const video = document.getElementById('p-video').value.trim();
-    const videoMuted = !document.getElementById('p-video-sound').checked;
+    const stagedVideo = document.getElementById('p-video').value.trim();
+    if(stagedVideo&&!pendingVideos.some(item=>item.url===stagedVideo))pendingVideos.push({url:stagedVideo,muted:!document.getElementById('p-video-sound').checked});
+    const videos=pendingVideos.map(item=>({url:String(item.url||'').trim(),muted:item.muted!==false})).filter(item=>item.url);
+    const video=videos[0]?.url||'';
+    const videoMuted=videos[0]?.muted!==false;
     const descriptionRaw = document.getElementById('p-desc').value.trim();
     const onDemand = document.getElementById('p-ondemand').checked;
     const customizable = document.getElementById('p-customizable').checked;
@@ -6389,7 +6476,7 @@
     if(consignmentAvailable&&price>publicPrice){ msg.innerHTML='<div class="msg err">O repasse não pode ser maior que o preço ao público.</div>'; showProductStep(1); return; }
     if(promoPrice!==null&&(!Number.isFinite(promoPrice)||promoPrice<=0||promoPrice>=publicPrice)){ msg.innerHTML='<div class="msg err">O preço promocional deve ser maior que zero e menor que o preço ao público.</div>'; showProductStep(1); return; }
     if(image&&!/^https:\/\//i.test(image)){ msg.innerHTML='<div class="msg err">A imagem principal precisa começar com https://.</div>'; showProductStep(2); return; }
-    if(video&&!/^https:\/\//i.test(video)){ msg.innerHTML='<div class="msg err">O vídeo precisa começar com https://.</div>'; showProductStep(2); return; }
+    if(videos.some(item=>!/^https:\/\//i.test(item.url))){ msg.innerHTML='<div class="msg err">Todos os vídeos precisam começar com https://.</div>'; showProductStep(2); return; }
 
     PRODUCTS = await getJSON('products', PRODUCTS);
 
@@ -6439,6 +6526,7 @@
       p.image = image;
       p.video = video;
       p.videoMuted = videoMuted;
+      p.videos = videos;
       p.description = synced.description;
       p.gallery = [...pendingGallery];
       p.onDemand = onDemand;
@@ -6478,7 +6566,7 @@
     }
     PRODUCTS.push((()=>{
       const synced = applyCustomizableSync(descriptionRaw, [...pendingCategories], customizable, customizableMinQty);
-      return {code, name, categories: synced.categories, price:Number.isFinite(price)?price:0, publicPrice, promoPrice, image, video, videoMuted, description: synced.description, onDemand, customizable, customizableMinQty: customizable ? customizableMinQty : null, consignmentAvailable, colors, gallery:[...pendingGallery], active, createdAt: Date.now(), updatedAt:Date.now()};
+      return {code, name, categories: synced.categories, price:Number.isFinite(price)?price:0, publicPrice, promoPrice, image, video, videoMuted, videos, description: synced.description, onDemand, customizable, customizableMinQty: customizable ? customizableMinQty : null, consignmentAvailable, colors, gallery:[...pendingGallery], active, createdAt: Date.now(), updatedAt:Date.now()};
     })());
     await setJSON('products', PRODUCTS);
     await saveProductCostLink(code);
@@ -7134,6 +7222,7 @@
     }
   })();
 })();
+
 </script>
 </body>
 </html>
