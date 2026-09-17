@@ -2307,10 +2307,7 @@
   };
   function nextSeqId(list, prefix){
     let maxNum = 0;
-    const re = new RegExp('^' + prefix + '-(\\d+)
-</body>
-</html>
-);
+    const re = new RegExp('^' + prefix + '-(\\d+)$');
     list.forEach(item=>{
       const m = re.exec(item.id);
       if(m){ const n = parseInt(m[1], 10); if(n > maxNum) maxNum = n; }
