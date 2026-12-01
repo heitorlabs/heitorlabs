@@ -1102,6 +1102,9 @@
   #portal-root .delivery-product-results{max-height:310px;overflow:auto;border:1px solid var(--line);border-radius:13px;background:var(--panel-2);padding:7px;}
   #portal-root .delivery-product-option{display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:64px;padding:6px;text-align:left;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ink);cursor:pointer;}
   #portal-root .delivery-product-option:hover,#portal-root .delivery-product-option.selected{border-color:rgba(105,71,199,.42);background:rgba(105,71,199,.09);}
+  #portal-root .delivery-product-option.unavailable{border-color:rgba(220,74,74,.22);background:rgba(220,74,74,.055);cursor:default;}
+  #portal-root .delivery-product-option.unavailable:hover{border-color:rgba(220,74,74,.34);background:rgba(220,74,74,.08);}
+  #portal-root .delivery-product-option-status{display:block;margin-top:4px;color:var(--red);font-size:9px;font-weight:700;line-height:1.25;}
   #portal-root .delivery-product-thumb{width:54px;height:54px;border-radius:9px;background:var(--panel) center/cover no-repeat;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);font-size:9px;}
   #portal-root .delivery-product-option strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   #portal-root .delivery-product-option small{display:block;margin-top:3px;color:var(--muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -4619,29 +4622,39 @@
     const categories=getCategories(product).join(' · ')||'Sem categoria';
     const colors=(product.colors||[]).map(color=>color.name).join(', ');
     const image=String(product.image||'').replace(/'/g,'%27');
-    preview.innerHTML=`<div class="delivery-product-preview-image" style="${image?`background-image:url('${image}')`:''}">${image?'':'Sem foto'}</div><h4>${escapeHtml(product.name)}</h4><p>${escapeHtml(product.code)} · ${escapeHtml(categories)}</p><p style="margin-top:5px;color:var(--teal);font-weight:700;">Repasse: ${fmtMoney(product.price)}</p>${colors?`<p style="margin-top:5px;">Cores: ${escapeHtml(colors)}</p>`:''}`;
+    const consignmentAvailable=isConsignmentAvailable(product);
+    preview.innerHTML=`<div class="delivery-product-preview-image" style="${image?`background-image:url('${image}')`:''}">${image?'':'Sem foto'}</div><h4>${escapeHtml(product.name)}</h4><p>${escapeHtml(product.code)} · ${escapeHtml(categories)}</p>${consignmentAvailable?`<p style="margin-top:5px;color:var(--teal);font-weight:700;">Repasse: ${fmtMoney(product.price)}</p>`:`<p style="margin-top:7px;color:var(--red);font-weight:700;">Somente venda direta</p><p style="margin-top:3px;">Para registrar uma entrega em consignação, edite o produto e desmarque “Indisponível para consignação”.</p>`}${colors?`<p style="margin-top:5px;">Cores: ${escapeHtml(colors)}</p>`:''}`;
   }
 
   function renderEntregaProductBrowser(){
     const categorySelect=document.getElementById('e-product-category'),results=document.getElementById('e-product-results'),productSelect=document.getElementById('e-product');
     if(!categorySelect||!results||!productSelect)return;
-    const available=PRODUCTS.filter(product=>product.active!==false&&isConsignmentAvailable(product));
-    const categories=[...new Set(available.flatMap(getCategories))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const activeProducts=PRODUCTS.filter(product=>product.active!==false);
+    const categories=[...new Set(activeProducts.flatMap(getCategories))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
     const previousCategory=entregaProductCategory;
     categorySelect.innerHTML='<option value="">Todas as categorias</option>'+categories.map(category=>`<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('');
     if(categories.includes(previousCategory))categorySelect.value=previousCategory;else entregaProductCategory='';
     const query=normalizeSearch(entregaProductSearch);
-    const filtered=available.filter(product=>(!entregaProductCategory||getCategories(product).includes(entregaProductCategory))&&(!query||matchesSearch(product,query)));
+    const filtered=activeProducts.filter(product=>(!entregaProductCategory||getCategories(product).includes(entregaProductCategory))&&(!query||matchesSearch(product,query)));
     if(!filtered.length){results.innerHTML='<div class="empty" style="padding:20px;">Nenhum produto encontrado com estes filtros.</div>';renderEntregaProductPreview(null);return;}
     results.innerHTML=filtered.map(product=>{
       const image=String(product.image||'').replace(/'/g,'%27');
-      return `<button type="button" class="delivery-product-option ${product.code===productSelect.value?'selected':''}" data-entrega-product="${escapeHtml(product.code)}"><span class="delivery-product-thumb" style="${image?`background-image:url('${image}')`:''}">${image?'':'Sem foto'}</span><span><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.code)} · ${escapeHtml(getCategories(product).join(', ')||'Sem categoria')}</small></span><span class="mono">${fmtMoney(product.price)}</span></button>`;
+      const consignmentAvailable=isConsignmentAvailable(product);
+      const valueLabel=consignmentAvailable?`Repasse ${fmtMoney(product.price)}`:`Venda ${fmtMoney(product.publicPrice)}`;
+      return `<button type="button" class="delivery-product-option ${consignmentAvailable?'':'unavailable'} ${product.code===productSelect.value?'selected':''}" data-entrega-product="${escapeHtml(product.code)}" aria-disabled="${consignmentAvailable?'false':'true'}"><span class="delivery-product-thumb" style="${image?`background-image:url('${image}')`:''}">${image?'':'Sem foto'}</span><span><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.code)} · ${escapeHtml(getCategories(product).join(', ')||'Sem categoria')}</small>${consignmentAvailable?'':'<span class="delivery-product-option-status">Somente venda direta · edite o produto para liberar</span>'}</span><span class="mono">${valueLabel}</span></button>`;
     }).join('');
     results.querySelectorAll('[data-entrega-product]').forEach(button=>{
       const product=PRODUCTS.find(item=>item.code===button.dataset.entregaProduct);
+      const consignmentAvailable=isConsignmentAvailable(product);
       button.addEventListener('mouseenter',()=>renderEntregaProductPreview(product));
       button.addEventListener('focus',()=>renderEntregaProductPreview(product));
-      button.addEventListener('click',()=>{productSelect.value=product.code;updateColorSelect('e-product','e-color');renderEntregaProductPreview(product);results.querySelectorAll('.delivery-product-option').forEach(item=>item.classList.toggle('selected',item===button));});
+      button.addEventListener('click',()=>{
+        renderEntregaProductPreview(product);
+        if(!consignmentAvailable)return;
+        productSelect.value=product.code;
+        updateColorSelect('e-product','e-color');
+        results.querySelectorAll('.delivery-product-option').forEach(item=>item.classList.toggle('selected',item===button));
+      });
     });
     renderEntregaProductPreview(PRODUCTS.find(product=>product.code===productSelect.value)||filtered[0]);
   }
@@ -4649,7 +4662,7 @@
   function refreshAdminSelects(){
     const clientOpts = CLIENTS.map(c=>`<option value="${c.code}">${c.code} — ${c.name}</option>`).join('');
     const productOpts = PRODUCTS.map(p=>`<option value="${escapeHtml(p.code)}">${escapeHtml(p.code)} — ${escapeHtml(p.name)}</option>`).join('');
-    const consignmentProductOpts = PRODUCTS.filter(isConsignmentAvailable).map(p=>`<option value="${escapeHtml(p.code)}">${escapeHtml(p.code)} — ${escapeHtml(p.name)}</option>`).join('');
+    const consignmentProductOpts = PRODUCTS.filter(p=>p.active!==false&&isConsignmentAvailable(p)).map(p=>`<option value="${escapeHtml(p.code)}">${escapeHtml(p.code)} — ${escapeHtml(p.name)}</option>`).join('');
     ['e-client','d-client','a-client','v-client'].forEach(id=>document.getElementById(id).innerHTML = clientOpts || '<option value="">Cadastre um cliente primeiro</option>');
     document.getElementById('rep-client').innerHTML = clientOpts || '<option value="">Cadastre um cliente primeiro</option>';
     document.getElementById('doc-client').innerHTML = clientOpts || '<option value="">Cadastre um cliente primeiro</option>';
