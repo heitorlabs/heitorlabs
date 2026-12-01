@@ -4717,7 +4717,15 @@
     });
   });
   document.getElementById('e-product-category').addEventListener('change',event=>{entregaProductCategory=event.target.value;renderEntregaProductBrowser();});
-  document.getElementById('e-product-search').addEventListener('input',event=>{entregaProductSearch=event.target.value.trim();renderEntregaProductBrowser();});
+  document.getElementById('e-product-search').addEventListener('input',event=>{
+    entregaProductSearch=event.target.value.trim();
+    if(entregaProductSearch&&entregaProductCategory){
+      entregaProductCategory='';
+      const categorySelect=document.getElementById('e-product-category');
+      if(categorySelect)categorySelect.value='';
+    }
+    renderEntregaProductBrowser();
+  });
 
   let expandedProductCode = null;
   let editingColorKey = null; // formato "CODIGO_PRODUTO|NOME_DA_COR"
