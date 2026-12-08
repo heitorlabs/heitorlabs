@@ -850,6 +850,7 @@
   }
   #portal-root .card .img{position:relative;}
 
+  #portal-root #rep-preview-wrap button[hidden]{display:none;}
   /* --- impressão do relatório --- */
   @media print{
     body *{visibility:hidden;}
@@ -2099,7 +2100,7 @@
           <div class="panel" id="rep-preview-wrap" style="display:none;margin-top:20px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
               <h3 style="font-size:14px;">Pré-visualização</h3>
-              <button class="btn" id="rep-print-btn">🖨 Imprimir / Salvar em PDF</button>
+              <button class="btn" type="button" id="rep-print-btn">Imprimir</button><button class="btn" type="button" id="rep-download-sales-btn" hidden>Baixar PDF</button>
             </div>
             <div style="overflow-x:auto;"><div id="print-report"></div></div>
           </div>
@@ -3732,6 +3733,8 @@
   }
 
   function renderClientReport(clientCode){
+    document.getElementById('rep-download-sales-btn').hidden=true;
+    document.getElementById('rep-print-btn').hidden=false;
     const wrap = document.getElementById('rep-preview-wrap');
     const container = document.getElementById('print-report');
     const report = buildClientReport(clientCode);
@@ -3775,12 +3778,87 @@
     return {qty,unit,publicUnit,payable,revenue,open,gain};
   }
 
+  const settlementMoney=cents=>cents===null?'N/I':fmtMoney(cents/100);
+  const settlementSum=(rows,key)=>rows.some(r=>r[key]===null)?null:rows.reduce((total,r)=>total+r[key],0);
+  function downloadSettlementReportPdf(client,report,rows){
+    if(!window.jspdf?.jsPDF)throw new Error('O gerador de PDF ainda não carregou.');
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+    if(typeof doc.autoTable!=='function')throw new Error('A tabela do PDF ainda não carregou.');
+    const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),m=13.5,cw=W-m*2;
+    const ink=[30,28,43],muted=[94,91,108],violet=[96,69,176],teal=[18,126,132],line=[228,224,238],soft=[247,245,252];
+    const money=settlementMoney;
+    const txt=(value,x,y,size=9,bold=false,color=ink,options)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);doc.text(String(value),x,y,options);};
+    const fit=(value,width)=>{let v=String(value);if(doc.getTextWidth(v)<=width)return v;while(v.length&&doc.getTextWidth(v+'...')>width)v=v.slice(0,-1);return v+'...';};
+    const right={align:'right'};
+    doc.setProperties({title:'Relatório de vendas em consignação - '+report.id,author:'Heitor Lab'});
+    doc.setFillColor(22,20,32);doc.rect(0,0,W,39,'F');
+    doc.setFillColor(...violet);doc.rect(0,39,W,1.7,'F');doc.setFillColor(...teal);doc.rect(0,39,36,1.7,'F');
+    const logo=document.getElementById('brand-logo-img');
+    if(logo?.src?.startsWith('data:image'))try{doc.addImage(logo.src,logo.src.includes('image/png')?'PNG':'JPEG',m,8,23,23);}catch{}
+    txt('HEITOR LAB',42,15,10,true,[224,215,255]);
+    txt('Relatório de vendas',42,24,20,true,[255,255,255]);
+    txt('Consignação · Último acerto',42,32,9,false,[231,227,240]);
+    txt('ACERTO',W-m,13,7,true,[224,215,255],right);
+    txt(report.id,W-m,19,9,true,[255,255,255],right);
+    txt(fmtDate(report.date),W-m,25,8,false,[231,227,240],right);
+
+    doc.setFillColor(...soft);doc.setDrawColor(...line);doc.roundedRect(m,48,cw,19,2,2,'FD');
+    txt('LOJISTA',m+5,54.5,7,true,violet);
+    doc.setFontSize(11);txt(fit(client.name,cw-60),m+5,61.5,11,true);
+    txt('Código '+client.code,W-m-5,54.5,8,false,muted,right);
+    txt(rows.reduce((n,r)=>n+r.qty,0)+' unidade(s) vendida(s)',W-m-5,61.5,9,true,ink,right);
+    txt('01  ITENS VENDIDOS',m,77,9,true,violet);
+    const heads=['Produto / cor','Qtd.','Repasse un.','Repasse total','Venda est. un.','Venda est. total','Ganho est.'];
+    const widths=[50,11,23,25,24,26,24];
+    doc.autoTable({
+      startY:82,margin:{top:27,bottom:19,left:m,right:m},tableWidth:cw,theme:'plain',showHead:'everyPage',rowPageBreak:'avoid',
+      head:[heads],body:rows.map(r=>[
+        [movementProductName(r.item),[movementColorName(r.item),r.item.status||'Sem status'].filter(Boolean).join(' · ')].join('\n'),
+        String(r.qty),money(r.payable===null?null:Math.round(r.unit*100)),money(r.payable),
+        money(r.revenue===null?null:Math.round(r.publicUnit*100)),money(r.revenue),money(r.gain)
+      ]),
+      styles:{font:'helvetica',fontSize:8,cellPadding:{top:3,bottom:3,left:2,right:2},valign:'middle',overflow:'linebreak',textColor:ink,lineColor:line,lineWidth:{bottom:.18}},
+      headStyles:{fillColor:ink,textColor:[255,255,255],fontStyle:'bold',fontSize:7.5},
+      alternateRowStyles:{fillColor:soft},
+      columnStyles:Object.fromEntries(widths.map((cellWidth,i)=>[i,{cellWidth,halign:i===0?'left':i===1?'center':'right'}])),
+      didParseCell:data=>{if(data.section==='head')data.cell.styles.halign=data.column.index===0?'left':data.column.index===1?'center':'right';}
+    });
+    let y=doc.lastAutoTable.finalY+11;
+    if(y+64>H-20){doc.addPage();y=29;}
+    txt('02  RESUMO FINANCEIRO',m,y,9,true,violet);
+    const gap=3.5,cardW=(cw-gap*3)/4;
+    [['Venda estimada','revenue'],['Total de repasse','payable'],['Saldo devido','open'],['Ganho estimado','gain']].forEach(([label,key],i)=>{
+      const x=m+i*(cardW+gap),highlight=key==='open',fg=highlight?[255,255,255]:ink;
+      doc.setFillColor(...(highlight?violet:soft));doc.setDrawColor(...(highlight?violet:line));
+      doc.roundedRect(x,y+5,cardW,21,2,2,'FD');
+      txt(label,x+3.5,y+12,7.7,true,highlight?[255,255,255]:muted);
+      doc.setFontSize(11);txt(fit(money(settlementSum(rows,key)),cardW-7),x+3.5,y+20,11,true,fg);
+    });
+    doc.setFont('helvetica','normal');doc.setFontSize(8);
+    const note='Ganho bruto estimado = valor provável de venda menos o repasse. Não desconta despesas do lojista nem confirma o valor de venda recebido. A referência é o preço público registrado no acerto ou, na falta deste, o preço do cadastro. N/I: não informado.';
+    doc.setTextColor(...muted);doc.text(doc.splitTextToSize(note,cw),m,y+34);
+    const pages=doc.internal.getNumberOfPages();
+    for(let page=1;page<=pages;page++){
+      doc.setPage(page);
+      if(page>1){
+        doc.setFillColor(22,20,32);doc.rect(0,0,W,19,'F');
+        doc.setFillColor(...violet);doc.rect(0,19,W,1,'F');
+        txt('HEITOR LAB  |  Relatório de vendas',m,12,9,true,[255,255,255]);
+        txt('Acerto '+report.id,W-m,12,8,false,[255,255,255],right);
+      }
+      doc.setDrawColor(...line);doc.line(m,H-14,W-m,H-14);
+      txt('Heitor Lab  ·  Emitido em '+fmtDate(todayISO()),m,H-9,7,false,muted);
+      txt(page+' / '+pages,W-m,H-9,7,false,muted,right);
+    }
+    doc.save('HeitorLab_Acerto_'+String(report.id).replace(/[^a-zA-Z0-9_-]/g,'_')+'.pdf');
+  }
+
   function renderLastSettlementReport(clientCode){
     const client=CLIENTS.find(c=>c.code===clientCode),report=latestClientSettlement(ACERTOS,clientCode);
     if(!client||!report)throw new Error('Nenhum acerto registrado para este lojista.');
     const rows=report.items.map(item=>({item,...settlementReportAmounts(item)}));
-    const money=cents=>cents===null?'Não informado':fmtMoney(cents/100);
-    const sum=key=>rows.some(r=>r[key]===null)?null:rows.reduce((total,r)=>total+r[key],0);
+    const money=settlementMoney;
+    const sum=key=>settlementSum(rows,key);
     document.getElementById('print-report').innerHTML = [
       '<h2>Heitor Lab — Itens vendidos no último acerto</h2>',
       '<p><strong>Lojista:</strong> '+escapeHtml(client.name)+' ('+escapeHtml(client.code)+')</p>',
@@ -3792,6 +3870,10 @@
         '</tbody></table>',
       '<p style="margin-top:12px;">O ganho estimado é o valor provável de venda menos o repasse à Heitor Lab. Não representa o valor efetivamente recebido pelo lojista e não desconta suas despesas. A estimativa usa o preço público registrado no acerto ou, quando não houver histórico, o preço de referência do cadastro.</p>'
     ].join('');
+    const download=document.getElementById('rep-download-sales-btn');
+    document.getElementById('rep-print-btn').hidden=true;
+    download.hidden=false;
+    download.onclick=()=>{try{downloadSettlementReportPdf(client,report,rows);}catch(error){alert(error.message);}};
     document.getElementById('rep-preview-wrap').style.display='block';
   }
 
