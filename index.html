@@ -2035,7 +2035,10 @@
               </div>
               <div class="field"><label>Data de pagamento</label><input id="a-paydate" type="date"></div>
             </div>
-            <div id="a-msg"></div>
+            <button class="btn secondary" type="button" id="a-queue-btn">+ Adicionar item</button>
+            <p style="color:var(--muted);font-size:12px;">Escolha o produto, a cor e a quantidade. Use “Adicionar item” para montar a lista; depois registre o acerto de uma vez.</p>
+            <div id="a-cart" aria-live="polite"></div>
+            <div id="a-msg" role="status"></div>
             <button class="btn" id="a-add-btn">Registrar acerto</button>
           </div>
           <div class="panel" style="margin-top:20px;"><h3 style="font-size:14px;margin-bottom:8px;">Últimos acertos</h3><div id="a-list"></div></div>
@@ -6134,10 +6137,17 @@
       <span class="actions"><button data-del-devolucao="${d.id}">Remover</button></span></div>
     `).join('') || `<div class="empty">Nenhuma devolução registrada.</div>`;
 
-    document.getElementById('a-list').innerHTML = ACERTOS.slice().reverse().slice(0,8).map(a=>`
-      <div class="list-row"><span class="mono">${a.id} · ${fmtDate(a.date)} · ${clientLinkHtml(a.clientCode)} · ${a.qty}x ${productName(a.productCode)}${a.color ? ' ('+a.color+')' : ''}</span>
-      <span class="actions"><span class="badge ${a.status.toLowerCase()}">${a.status}</span><button data-del-acerto="${a.id}">Remover</button></span></div>
-    `).join('') || `<div class="empty">Nenhum acerto registrado.</div>`;
+    const acertoGroups=new Map();
+    for(const item of ACERTOS.slice().reverse()){
+      const key=item.batchId||item.id;
+      if(!acertoGroups.has(key))acertoGroups.set(key,[]);
+      acertoGroups.get(key).push(item);
+    }
+    document.getElementById('a-list').innerHTML = [...acertoGroups].slice(0,8).map(([key,items])=>{
+      const a=items[0],total=items.reduce((sum,item)=>sum+Number(item.qty)*movementUnitPrice(item),0);
+      return `<div class="list-row"><span class="mono"><strong>${escapeHtml(key)}</strong> · ${fmtDate(a.date)} · ${clientLinkHtml(a.clientCode)} · ${fmtMoney(total)}</span><span class="badge ${escapeHtml(String(a.status||'').toLowerCase())}">${escapeHtml(a.status||'')}</span></div>`+
+        items.slice().reverse().map(item=>`<div class="list-row"><span>${Number(item.qty)} × ${escapeHtml(acertoItemLabel(item))} · ${fmtMoney(Number(item.qty)*movementUnitPrice(item))}</span><span class="actions"><button data-del-acerto="${escapeHtml(item.id)}">Remover item</button></span></div>`).join('');
+    }).join('') || '<div class="empty">Nenhum acerto registrado.</div>';
 
     document.getElementById('v-list').innerHTML = VENDAS.slice().reverse().slice(0,8).map(v=>`
       <div class="list-row"><span class="mono">${v.id} · ${fmtDate(v.date)} · ${clientLinkHtml(v.clientCode)} · ${v.qty}x ${productName(v.productCode)}${v.color ? ' ('+v.color+')' : ''} · ${fmtMoney(v.total)}${v.obs ? ' · '+escapeHtml(v.obs) : ''}</span>
@@ -6182,7 +6192,7 @@
       renderAdminLists();
     }));
     root.querySelectorAll('[data-del-acerto]').forEach(b=>b.addEventListener('click', async ()=>{
-      if(!confirm('Remover este acerto? Isso vai tirar essa venda dos cálculos de vendido/devido/pago do cliente. Use apenas para corrigir lançamentos errados (ex.: dados de teste).')) return;
+      if(!confirm('Remover este item do acerto? Isso vai tirar essa venda dos cálculos de vendido/devido/pago do cliente. Use apenas para corrigir lançamentos errados (ex.: dados de teste).')) return;
       ACERTOS = await getJSON('acertos', ACERTOS);
       ACERTOS = ACERTOS.filter(a=>a.id!==b.dataset.delAcerto);
       await setJSON('acertos', ACERTOS);
@@ -7099,36 +7109,77 @@
     renderAdminLists();
   });
 
-  document.getElementById('a-add-btn').addEventListener('click', async ()=>{
-    const clientCode = document.getElementById('a-client').value;
-    const productCode = document.getElementById('a-product').value;
-    const color = document.getElementById('a-color').value;
-    const qty = parseInt(document.getElementById('a-qty').value);
-    const date = document.getElementById('a-date').value;
-    const status = document.getElementById('a-status').value;
-    const payDate = document.getElementById('a-paydate').value;
-    const msg = document.getElementById('a-msg');
-    if(!clientCode || !productCode || !qty){ msg.innerHTML = '<div class="msg err">Preencha cliente, produto e quantidade.</div>'; return; }
-
-    ENTREGAS = await getJSON('entregas', ENTREGAS);
-    DEVOLUCOES = await getJSON('devolucoes', DEVOLUCOES);
-    ACERTOS = await getJSON('acertos', ACERTOS);
-    const sameItem = r => r.clientCode===clientCode && r.productCode===productCode && (r.color||'')===(color||'');
-    const entregue = ENTREGAS.filter(sameItem).reduce((s,e)=>s+Number(e.qty),0);
-    const devolvido = DEVOLUCOES.filter(sameItem).reduce((s,d)=>s+Number(d.qty),0);
-    const vendidoAntes = ACERTOS.filter(sameItem).reduce((s,a)=>s+Number(a.qty),0);
-    const saldoDisponivel = entregue - devolvido - vendidoAntes;
-    if(qty > saldoDisponivel){
-      msg.innerHTML = `<div class="msg err">Esse cliente só tem ${saldoDisponivel < 0 ? 0 : saldoDisponivel} unidade(s) desse produto${color ? ' na cor '+color : ''} em posse no momento — não é possível lançar um acerto de ${qty}. Confira as entregas/devoluções/acertos já lançados antes de continuar.</div>`;
-      return;
+  const acertoField=id=>document.getElementById('a-'+id);
+  const acertoCart=[];
+  const acertoItemLabel=item=>movementProductName(item)+(movementColorName(item)?' ('+movementColorName(item)+')':'');
+  const acertoItemKey=item=>JSON.stringify([item.productCode,item.color||'']);
+  function acertoMessage(value,kind='err'){
+    const box=acertoField('msg'),message=document.createElement('div');
+    message.className='msg '+kind;message.textContent=value;box.replaceChildren(message);
+  }
+  function readAcertoItem(){
+    const productCode=acertoField('product').value,color=acertoField('color').value,qty=Number(acertoField('qty').value);
+    if(!productCode||!Number.isSafeInteger(qty)||qty<1)throw new Error('Selecione o produto e informe uma quantidade inteira maior que zero.');
+    return {productCode,color,qty};
+  }
+  function mergeAcertoItems(items){
+    const map=new Map();
+    for(const item of items){
+      const key=acertoItemKey(item),prev=map.get(key);
+      map.set(key,{...item,qty:item.qty+(prev?.qty||0)});
     }
-
-    const id = nextSeqId(ACERTOS, 'ACT');
-    ACERTOS.push(withMovementSnapshot({id, date, clientCode, productCode, color, qty, status, payDate},'consignment'));
-    await setJSON('acertos', ACERTOS);
-    msg.innerHTML = '<div class="msg ok">Acerto registrado.</div>';
-    document.getElementById('a-qty').value = '';
-    renderAdminLists();
+    return [...map.values()];
+  }
+  function validateAcertoStock(items,clientCode,entregas,devolucoes,acertos){
+    for(const item of items){
+      const key=acertoItemKey(item);
+      const total=rows=>rows.filter(r=>r.clientCode===clientCode&&acertoItemKey(r)===key).reduce((sum,r)=>sum+Number(r.qty),0);
+      const available=total(entregas)-total(devolucoes)-total(acertos);
+      if(!Number.isFinite(available)||item.qty>available)throw new Error(acertoItemLabel(item)+': saldo disponível de '+(Math.max(0,available)||0)+' un.; quantidade solicitada: '+item.qty+'. Nenhum item foi salvo.');
+    }
+  }
+  function renderAcertoCart(){
+    const box=acertoField('cart');
+    const total=acertoCart.reduce((sum,item)=>sum+Math.round(movementUnitPrice(withMovementSnapshot(item,'consignment'))*100)*item.qty,0)/100;
+    box.innerHTML=acertoCart.map((item,i)=>`<div class="list-row"><span>${item.qty} × ${escapeHtml(acertoItemLabel(item))}</span><span class="actions"><button type="button" data-acerto-cart-remove="${i}">Retirar item</button></span></div>`).join('')+(acertoCart.length?`<p><strong>Total previsto: ${fmtMoney(total)}</strong></p>`:'');
+    box.querySelectorAll('[data-acerto-cart-remove]').forEach(btn=>btn.addEventListener('click',()=>{
+      if(acertoField('add-btn').disabled)return;
+      acertoCart.splice(Number(btn.dataset.acertoCartRemove),1);renderAcertoCart();acertoField('queue-btn').focus();
+    }));
+  }
+  acertoField('queue-btn').addEventListener('click',()=>{
+    try{
+      const items=mergeAcertoItems([...acertoCart,readAcertoItem()]);
+      acertoCart.splice(0,acertoCart.length,...items);acertoField('qty').value='';acertoField('msg').replaceChildren();renderAcertoCart();
+    }catch(error){acertoMessage(error.message);}
+  });
+  acertoField('add-btn').addEventListener('click', async ()=>{
+    const button=acertoField('add-btn');
+    if(button.disabled)return;
+    const clientCode=acertoField('client').value,date=acertoField('date').value,status=acertoField('status').value,payDate=acertoField('paydate').value;
+    const fields=['add-btn','queue-btn','client','product','color','qty','date','status','paydate'].map(acertoField);
+    const disabled=fields.map(el=>el.disabled);
+    fields.forEach(el=>el.disabled=true);
+    try{
+      if(!clientCode)throw new Error('Selecione o cliente.');
+      if(!date)throw new Error('Informe a data do acerto.');
+      const items=mergeAcertoItems([...acertoCart,...(acertoField('qty').value!==''||!acertoCart.length?[readAcertoItem()]:[])]);
+      const entregas=await getJSON('entregas',ENTREGAS);
+      const devolucoes=await getJSON('devolucoes',DEVOLUCOES);
+      const current=await getJSON('acertos',ACERTOS);
+      validateAcertoStock(items,clientCode,entregas,devolucoes,current);
+      const next=[...current],batchId=nextSeqId(current,'ACT');
+      for(const item of items){
+        const id=nextSeqId(next,'ACT');
+        next.push(withMovementSnapshot({...item,id,batchId,date,clientCode,status,payDate},'consignment'));
+      }
+      await setJSON('acertos',next);
+      ENTREGAS=entregas;DEVOLUCOES=devolucoes;ACERTOS=next;
+      acertoCart.length=0;acertoField('qty').value='';
+      renderAcertoCart();renderAdminLists();
+      acertoMessage('Acerto '+batchId+' registrado com '+items.length+' item(ns).','ok');
+    }catch(error){acertoMessage(error.message||'Não foi possível registrar o acerto.');}
+    finally{fields.forEach((el,i)=>el.disabled=disabled[i]);}
   });
 
   document.getElementById('v-add-btn').addEventListener('click', async ()=>{
