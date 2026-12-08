@@ -2089,18 +2089,19 @@
         <div class="admin-tab" data-tab="relatorio" style="display:none;">
           <div class="panel">
             <h3 style="font-size:14px;margin-bottom:6px;">Relatório de conferência</h3>
-            <p style="color:var(--muted);font-size:12px;margin-bottom:14px;">Gera uma lista dos itens em posse do lojista escolhido, por cor, para conferência física.</p>
+            <p style="color:var(--muted);font-size:12px;margin-bottom:14px;">Consulte o estoque em posse do lojista ou as vendas registradas no acerto mais recente.</p>
             <div class="row">
               <div class="field"><label>Lojista</label><select id="rep-client"></select></div>
             </div>
-            <button class="btn" id="rep-generate-btn">Gerar relatório</button>
+            <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" type="button" id="rep-generate-btn">Gerar conferência de estoque</button><button class="btn secondary" type="button" id="rep-last-sales-btn">Último acerto · Itens vendidos</button></div>
+            <p id="rep-message" role="status"></p>
           </div>
           <div class="panel" id="rep-preview-wrap" style="display:none;margin-top:20px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
               <h3 style="font-size:14px;">Pré-visualização</h3>
-              <button class="btn" id="rep-print-btn">🖨 Imprimir</button>
+              <button class="btn" id="rep-print-btn">🖨 Imprimir / Salvar em PDF</button>
             </div>
-            <div id="print-report"></div>
+            <div style="overflow-x:auto;"><div id="print-report"></div></div>
           </div>
         </div>
 
@@ -3753,12 +3754,69 @@
     wrap.style.display = 'block';
   }
 
-  document.getElementById('rep-generate-btn').addEventListener('click', async ()=>{
-    await refreshData();
-    const clientCode = document.getElementById('rep-client').value;
-    if(!clientCode) return;
-    renderClientReport(clientCode);
+  function latestClientSettlement(rows,clientCode){
+    let latest=null;
+    for(const item of rows){
+      if(item.clientCode!==clientCode)continue;
+      if(!latest||String(item.date||'')>=String(latest.date||''))latest=item;
+    }
+    if(!latest)return null;
+    const items=latest.batchId?rows.filter(item=>item.clientCode===clientCode&&item.batchId===latest.batchId):[latest];
+    return {id:latest.batchId||latest.id,date:latest.date,items};
+  }
+
+  function settlementReportAmounts(item){
+    const qty=Number(item.qty),unit=Number(movementUnitPrice(item)),publicUnit=Number(movementPublicPrice(item));
+    const knownPayable=(item.unitPrice!=null||PRODUCTS.some(p=>p.code===item.productCode))&&Number.isFinite(unit)&&unit>=0;
+    const payable=knownPayable?Math.round(unit*qty*100):null;
+    const revenue=Number.isFinite(publicUnit)&&publicUnit>0?Math.round(publicUnit*qty*100):null;
+    const open=item.status==='Pago'?0:payable;
+    const gain=revenue===null||payable===null?null:revenue-payable;
+    return {qty,unit,publicUnit,payable,revenue,open,gain};
+  }
+
+  function renderLastSettlementReport(clientCode){
+    const client=CLIENTS.find(c=>c.code===clientCode),report=latestClientSettlement(ACERTOS,clientCode);
+    if(!client||!report)throw new Error('Nenhum acerto registrado para este lojista.');
+    const rows=report.items.map(item=>({item,...settlementReportAmounts(item)}));
+    const money=cents=>cents===null?'Não informado':fmtMoney(cents/100);
+    const sum=key=>rows.some(r=>r[key]===null)?null:rows.reduce((total,r)=>total+r[key],0);
+    document.getElementById('print-report').innerHTML = [
+      '<h2>Heitor Lab — Itens vendidos no último acerto</h2>',
+      '<p><strong>Lojista:</strong> '+escapeHtml(client.name)+' ('+escapeHtml(client.code)+')</p>',
+      '<p><strong>Acerto:</strong> '+escapeHtml(report.id)+' · '+escapeHtml(fmtDate(report.date))+' · <strong>Unidades vendidas:</strong> '+rows.reduce((n,r)=>n+r.qty,0)+'</p>',
+      '<p><strong>Total a repassar:</strong> '+money(sum('payable'))+' · <strong>Saldo devido:</strong> '+money(sum('open'))+'</p>',
+      '<p><strong>Venda estimada:</strong> '+money(sum('revenue'))+' · <strong>Ganho bruto estimado do lojista:</strong> '+money(sum('gain'))+'</p>',
+      '<table><thead><tr><th scope="col">Produto / cor</th><th scope="col">Qtd.</th><th scope="col">Repasse total</th><th scope="col">Saldo devido</th><th scope="col">Venda estimada</th><th scope="col">Ganho estimado</th></tr></thead><tbody>'+
+        rows.map(({item,qty,payable,open,revenue,gain,publicUnit})=>'<tr><td>'+escapeHtml(movementProductName(item))+(movementColorName(item)?' — '+escapeHtml(movementColorName(item)):'')+'</td><td>'+qty+'</td><td>'+money(payable)+'<br>'+escapeHtml(item.status||'Sem status')+'</td><td>'+money(open)+'</td><td>'+money(revenue)+(revenue===null?'':'<br>'+fmtMoney(publicUnit)+' / un.')+'</td><td>'+money(gain)+'</td></tr>').join('')+
+        '</tbody></table>',
+      '<p style="margin-top:12px;">O ganho estimado é o valor provável de venda menos o repasse à Heitor Lab. Não representa o valor efetivamente recebido pelo lojista e não desconta suas despesas. A estimativa usa o preço público registrado no acerto ou, quando não houver histórico, o preço de referência do cadastro.</p>'
+    ].join('');
+    document.getElementById('rep-preview-wrap').style.display='block';
+  }
+
+  document.getElementById('rep-client').addEventListener('change',()=>{
+    document.getElementById('rep-preview-wrap').style.display='none';
+    document.getElementById('rep-message').textContent='';
   });
+  async function generateAdminClientReport(sales,event){
+    const button=event.currentTarget,selector=document.getElementById('rep-client');
+    const clientCode=selector.value,message=document.getElementById('rep-message');
+    document.getElementById('rep-preview-wrap').style.display='none';
+    message.textContent='';
+    if(!clientCode){message.textContent='Selecione um lojista.';return;}
+    button.disabled=true;
+    try{
+      if(sales) ACERTOS=await getJSON('acertos',ACERTOS);
+      else await refreshData();
+      if(selector.value!==clientCode)return;
+      if(sales)renderLastSettlementReport(clientCode);
+      else renderClientReport(clientCode);
+    }catch(error){message.textContent=error.message||'Não foi possível gerar o relatório.';}
+    finally{button.disabled=false;}
+  }
+  document.getElementById('rep-generate-btn').addEventListener('click',event=>generateAdminClientReport(false,event));
+  document.getElementById('rep-last-sales-btn').addEventListener('click',event=>generateAdminClientReport(true,event));
   document.getElementById('rep-print-btn').addEventListener('click', ()=>{
     window.print();
   });
